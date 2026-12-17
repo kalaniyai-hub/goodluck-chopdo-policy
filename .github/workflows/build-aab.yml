@@ -85,5 +85,4 @@ jobs:
         with:
           name: good-luck-bus-chopdo-aab
           path: android/app/build/outputs/bundle/release/app-release.aab
-concurrency:
-  
+
