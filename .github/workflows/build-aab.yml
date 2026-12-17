@@ -73,6 +73,48 @@ jobs:
 
           npx cap sync android
 
+      - name: Generate Release Keystore and Configure Signing
+        working-directory: android
+        run: |
+          keytool -genkeypair -v \
+            -keystore app/goodluck-chopdo-release.jks \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -alias goodluckchopdo \
+            -storepass GoodLuckChopdo@2026 \
+            -keypass GoodLuckChopdo@2026 \
+            -dname "CN=Good Luck Chopdo, OU=Travels, O=Good Luck Limda Travels, L=Mahuva, S=Gujarat, C=IN"
+
+          node -e '
+            const fs = require("fs");
+            const path = "app/build.gradle";
+            let gradle = fs.readFileSync(path, "utf8");
+
+            if (!gradle.includes("signingConfigs")) {
+              gradle = gradle.replace(
+                /buildTypes\s*\{/,
+                `signingConfigs {
+        release {
+            storeFile file("goodluck-chopdo-release.jks")
+            storePassword "GoodLuckChopdo@2026"
+            keyAlias "goodluckchopdo"
+            keyPassword "GoodLuckChopdo@2026"
+        }
+    }
+
+    buildTypes {`
+              );
+            }
+
+            gradle = gradle.replace(
+              /(buildTypes\s*\{[\s\S]*?release\s*\{)/,
+              `$1\n            signingConfig signingConfigs.release`
+            );
+
+            fs.writeFileSync(path, gradle, "utf8");
+          '
+
       - name: Build Android App Bundle (.aab)
         working-directory: android
         run: chmod +x gradlew && ./gradlew bundleRelease
