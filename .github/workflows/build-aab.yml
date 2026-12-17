@@ -86,34 +86,31 @@ jobs:
             -keypass GoodLuckChopdo@2026 \
             -dname "CN=Good Luck Chopdo, OU=Travels, O=Good Luck Limda Travels, L=Mahuva, S=Gujarat, C=IN"
 
-          node -e '
-            const fs = require("fs");
-            const path = "app/build.gradle";
-            let gradle = fs.readFileSync(path, "utf8");
+          python3 - << 'EOF'
+          path = "app/build.gradle"
+          with open(path, "r", encoding="utf-8") as f:
+              text = f.read()
 
-            if (!gradle.includes("signingConfigs")) {
-              gradle = gradle.replace(
-                /buildTypes\s*\{/,
-                `signingConfigs {
-        release {
-            storeFile file("goodluck-chopdo-release.jks")
-            storePassword "GoodLuckChopdo@2026"
-            keyAlias "goodluckchopdo"
-            keyPassword "GoodLuckChopdo@2026"
-        }
-    }
+          signing_block = """signingConfigs {
+              release {
+                  storeFile file("goodluck-chopdo-release.jks")
+                  storePassword "GoodLuckChopdo@2026"
+                  keyAlias "goodluckchopdo"
+                  keyPassword "GoodLuckChopdo@2026"
+              }
+          }
 
-    buildTypes {`
-              );
-            }
+          buildTypes {"""
 
-            gradle = gradle.replace(
-              /(buildTypes\s*\{[\s\S]*?release\s*\{)/,
-              `$1\n            signingConfig signingConfigs.release`
-            );
+          if "signingConfigs" not in text and "buildTypes {" in text:
+              text = text.replace("buildTypes {", signing_block, 1)
 
-            fs.writeFileSync(path, gradle, "utf8");
-          '
+          if "signingConfig signingConfigs.release" not in text and "release {" in text:
+              text = text.replace("release {", "release {\n            signingConfig signingConfigs.release", 1)
+
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(text)
+          EOF
 
       - name: Build Android App Bundle (.aab)
         working-directory: android
