@@ -19,6 +19,17 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Install Android SDK and aapt2
+        run: |
+          ANDROID_SDK_ROOT="$HOME/android-sdk"
+          mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
+          curl -sSL -o cmdline-tools.zip "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
+          unzip -q cmdline-tools.zip -d "$ANDROID_SDK_ROOT/cmdline-tools"
+          mv "$ANDROID_SDK_ROOT/cmdline-tools/cmdline-tools" "$ANDROID_SDK_ROOT/cmdline-tools/latest"
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_SDK_ROOT" "platforms;android-34" "build-tools;34.0.0" > /dev/null
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
+          echo "$ANDROID_SDK_ROOT/build-tools/34.0.0" >> $GITHUB_PATH
+
       - name: Generate new signing keystore and details
         run: |
           mkdir -p release-output
@@ -39,20 +50,26 @@ jobs:
             -alias "$ALIAS_NAME" \
             -storepass "$KEY_PASS" > release-output/key-details.txt
 
-      - name: Build sample signed AAB with bundletool
+      - name: Compile manifest and build signed AAB
         run: |
           BUNDLETOOL_VERSION="1.15.6"
           curl -sSL -o bundletool.jar "https://github.com/google/bundletool/releases/download/${BUNDLETOOL_VERSION}/bundletool-all-${BUNDLETOOL_VERSION}.jar"
 
-          mkdir -p base-module/manifest base-module/dex base-module/res
-          cat << 'EOF' > base-module/manifest/AndroidManifest.xml
+          mkdir -p src-manifest compiled-res base-module/manifest base-module/dex base-module/res
+          cat << 'EOF' > src-manifest/AndroidManifest.xml
           <manifest xmlns:android="http://schemas.android.com/apk/res/android"
               package="io.github.kalaniyai_hub.chopdo">
               <application android:label="GOOD LUCK BUS CHOPDO" />
           </manifest>
           EOF
 
-          # Create minimal valid zip base.zip
+          aapt2 compile --proto-format \
+            --manifest src-manifest/AndroidManifest.xml \
+            -o compiled-res/
+
+          unzip -q compiled-res/manifest_AndroidManifest.xml.flat -d base-module/manifest/
+          mv base-module/manifest/AndroidManifest.xml.flat base-module/manifest/AndroidManifest.pb 2>/dev/null || true
+
           cd base-module && zip -qr ../base.zip . && cd ..
 
           java -jar bundletool.jar build-bundle \
