@@ -87,6 +87,8 @@ jobs:
             -dname "CN=Good Luck Chopdo, OU=Travels, O=Good Luck Limda Travels, L=Mahuva, S=Gujarat, C=IN"
 
           python3 - << 'EOF'
+          import re
+
           path = "app/build.gradle"
           with open(path, "r", encoding="utf-8") as f:
               text = f.read()
@@ -102,11 +104,16 @@ jobs:
 
           buildTypes {"""
 
-          if "signingConfigs" not in text and "buildTypes {" in text:
-              text = text.replace("buildTypes {", signing_block, 1)
+          if "signingConfigs {" not in text:
+              text = re.sub(r"\bbuildTypes\s*\{", signing_block, text, count=1)
 
-          if "signingConfig signingConfigs.release" not in text and "release {" in text:
-              text = text.replace("release {", "release {\n            signingConfig signingConfigs.release", 1)
+          if "signingConfig signingConfigs.release" not in text:
+              text = re.sub(
+                  r"(buildTypes\s*\{[\s\S]*?\brelease\s*\{)",
+                  r"\1\n            signingConfig signingConfigs.release",
+                  text,
+                  count=1,
+              )
 
           with open(path, "w", encoding="utf-8") as f:
               f.write(text)
