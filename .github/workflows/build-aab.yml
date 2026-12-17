@@ -55,7 +55,7 @@ jobs:
           BUNDLETOOL_VERSION="1.15.6"
           curl -sSL -o bundletool.jar "https://github.com/google/bundletool/releases/download/${BUNDLETOOL_VERSION}/bundletool-all-${BUNDLETOOL_VERSION}.jar"
 
-          mkdir -p src-manifest compiled-res base-module/manifest base-module/dex base-module/res
+          mkdir -p src-manifest compiled-res linked-out base-module/manifest base-module/dex base-module/res
           cat << 'EOF' > src-manifest/AndroidManifest.xml
           <manifest xmlns:android="http://schemas.android.com/apk/res/android"
               package="io.github.kalaniyai_hub.chopdo">
@@ -63,12 +63,19 @@ jobs:
           </manifest>
           EOF
 
-          aapt2 compile --proto-format \
+          aapt2 compile \
             --manifest src-manifest/AndroidManifest.xml \
             -o compiled-res/
 
-          unzip -q compiled-res/manifest_AndroidManifest.xml.flat -d base-module/manifest/
-          mv base-module/manifest/AndroidManifest.xml.flat base-module/manifest/AndroidManifest.pb 2>/dev/null || true
+          aapt2 link --proto-format \
+            -I "$ANDROID_SDK_ROOT/platforms/android-34/android.jar" \
+            --manifest src-manifest/AndroidManifest.xml \
+            -o linked-out/app.apk \
+            compiled-res/*.flat
+
+          mkdir -p linked-extracted
+          unzip -q linked-out/app.apk -d linked-extracted/
+          cp linked-extracted/AndroidManifest.xml base-module/manifest/AndroidManifest.pb
 
           cd base-module && zip -qr ../base.zip . && cd ..
 
