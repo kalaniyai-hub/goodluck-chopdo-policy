@@ -1,0 +1,19 @@
+{
+  "name": "GOOD LUCK BUS CHOPDO",
+  "short_name": "BUS CHOPDO",
+  "start_url": "https://goodluckticketsoftware.netlify.app/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#0b4ea2",
+  "description": "Office Bus Booking Chopdo and PDF Ticket System",
+  "icons": [
+    {
+      "src": "https://kalaniyai-hub.github.io/goodluck-36bus-policy/chopdo-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
