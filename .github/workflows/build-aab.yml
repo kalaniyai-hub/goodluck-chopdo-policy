@@ -1,10 +1,9 @@
-name: Build GOOD LUCK BUS CHOPDO AAB
+name: Build Signed AAB
 
 on:
-  workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [ "main" ]
+  workflow_dispatch:
 
 jobs:
   build:
@@ -14,120 +13,62 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
-      - name: Setup Java 21
-        uses: actions/setup-java@v5
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: '17'
 
-      - name: Prepare web app and Capacitor
+      - name: Generate new signing keystore and details
         run: |
-          mkdir -p www
-          cat << 'EOF' > www/index.html
-          <!DOCTYPE html>
-          <html lang="gu">
-          <head>
-            <meta charset="UTF-8" />
-            <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-            <title>GOOD LUCK BUS CHOPDO</title>
-            <style>
-              body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }
-              iframe { width: 100%; height: 100%; border: none; }
-            </style>
-          </head>
-          <body>
-            <iframe src="https://goodluckticketsoftware.netlify.app/" allow="geolocation; microphone; camera"></iframe>
-          </body>
-          </html>
-          EOF
-
-          if [ ! -d "android" ]; then
-            npm init -y
-            npm install @capacitor/core @capacitor/cli @capacitor/android
-            npx cap init "GOOD LUCK BUS CHOPDO" "io.github.kalaniyai_hub.chopdo" --web-dir www
-            npx cap add android
-          fi
-
-          if [ -f "icon.png" ]; then
-            mkdir -p android/app/src/main/res/mipmap-hdpi \
-                     android/app/src/main/res/mipmap-mdpi \
-                     android/app/src/main/res/mipmap-xhdpi \
-                     android/app/src/main/res/mipmap-xxhdpi \
-                     android/app/src/main/res/mipmap-xxxhdpi
-            cp icon.png android/app/src/main/res/mipmap-hdpi/ic_launcher.png
-            cp icon.png android/app/src/main/res/mipmap-mdpi/ic_launcher.png
-            cp icon.png android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
-            cp icon.png android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
-            cp icon.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
-            cp icon.png android/app/src/main/res/mipmap-hdpi/ic_launcher_round.png
-            cp icon.png android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png
-            cp icon.png android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png
-            cp icon.png android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png
-            cp icon.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png
-          fi
-
-          npx cap sync android
-
-      - name: Generate Release Keystore and Configure Signing
-        working-directory: android
-        run: |
+          mkdir -p release-output
+          KEY_PASS="GoodLuckChopdo@2026"
+          ALIAS_NAME="chopdo_key"
           keytool -genkeypair -v \
-            -keystore app/goodluck-chopdo-release.jks \
+            -keystore release-output/new-signing.keystore \
+            -alias "$ALIAS_NAME" \
             -keyalg RSA \
             -keysize 2048 \
             -validity 10000 \
-            -alias goodluckchopdo \
-            -storepass GoodLuckChopdo@2026 \
-            -keypass GoodLuckChopdo@2026 \
-            -dname "CN=Good Luck Chopdo, OU=Travels, O=Good Luck Limda Travels, L=Mahuva, S=Gujarat, C=IN"
+            -storepass "$KEY_PASS" \
+            -keypass "$KEY_PASS" \
+            -dname "CN=Good Luck Limda Travels, OU=Operations, O=Good Luck Bus Chopdo, L=Mahuva, S=Gujarat, C=IN"
 
-          python3 - << 'EOF'
-          import re
+          keytool -list -v \
+            -keystore release-output/new-signing.keystore \
+            -alias "$ALIAS_NAME" \
+            -storepass "$KEY_PASS" > release-output/key-details.txt
 
-          path = "app/build.gradle"
-          with open(path, "r", encoding="utf-8") as f:
-              text = f.read()
+      - name: Build sample signed AAB with bundletool
+        run: |
+          BUNDLETOOL_VERSION="1.15.6"
+          curl -sSL -o bundletool.jar "https://github.com/google/bundletool/releases/download/${BUNDLETOOL_VERSION}/bundletool-all-${BUNDLETOOL_VERSION}.jar"
 
-          text = re.sub(r"\bversionCode\s+\d+", "versionCode 2", text)
-          text = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.1"', text)
-
-          signing_block = """signingConfigs {
-              release {
-                  storeFile file("goodluck-chopdo-release.jks")
-                  storePassword "GoodLuckChopdo@2026"
-                  keyAlias "goodluckchopdo"
-                  keyPassword "GoodLuckChopdo@2026"
-              }
-          }
-
-          buildTypes {"""
-
-          if "signingConfigs {" not in text:
-              text = re.sub(r"\bbuildTypes\s*\{", signing_block, text, count=1)
-
-          if "signingConfig signingConfigs.release" not in text:
-              text = re.sub(
-                  r"(buildTypes\s*\{[\s\S]*?\brelease\s*\{)",
-                  r"\1\n            signingConfig signingConfigs.release",
-                  text,
-                  count=1,
-              )
-
-          with open(path, "w", encoding="utf-8") as f:
-              f.write(text)
+          mkdir -p base-module/manifest base-module/dex base-module/res
+          cat << 'EOF' > base-module/manifest/AndroidManifest.xml
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+              package="io.github.kalaniyai_hub.chopdo">
+              <application android:label="GOOD LUCK BUS CHOPDO" />
+          </manifest>
           EOF
 
-      - name: Build Android App Bundle (.aab)
-        working-directory: android
-        run: chmod +x gradlew && ./gradlew bundleRelease
+          # Create minimal valid zip base.zip
+          cd base-module && zip -qr ../base.zip . && cd ..
 
-      - name: Upload AAB Artifact
+          java -jar bundletool.jar build-bundle \
+            --modules=base.zip \
+            --output=unsigned.aab
+
+          jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
+            -keystore release-output/new-signing.keystore \
+            -storepass "GoodLuckChopdo@2026" \
+            -keypass "GoodLuckChopdo@2026" \
+            unsigned.aab chopdo_key
+
+          cp unsigned.aab release-output/good-luck-bus-chopdo.aab
+
+      - name: Upload AAB and Keystore Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: good-luck-bus-chopdo-aab
-          path: android/app/build/outputs/bundle/release/app-release.aab
+          name: good-luck-bus-chopdo-release
+          path: release-output/
