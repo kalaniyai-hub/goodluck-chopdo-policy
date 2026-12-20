@@ -19,7 +19,10 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install Android SDK and aapt2
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Android SDK
         run: |
           ANDROID_SDK_ROOT="$HOME/android-sdk"
           mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
@@ -28,15 +31,15 @@ jobs:
           mv "$ANDROID_SDK_ROOT/cmdline-tools/cmdline-tools" "$ANDROID_SDK_ROOT/cmdline-tools/latest"
           yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_SDK_ROOT" "platforms;android-34" "build-tools;34.0.0" > /dev/null
           echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
-          echo "$ANDROID_SDK_ROOT/build-tools/34.0.0" >> $GITHUB_PATH
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
 
-      - name: Generate new signing keystore and details
+      - name: Generate signing keystore and details
         run: |
-          mkdir -p release-output
+          mkdir -p app release-output
           KEY_PASS="GoodLuckChopdo@2026"
           ALIAS_NAME="chopdo_key"
           keytool -genkeypair -v \
-            -keystore release-output/new-signing.keystore \
+            -keystore app/chopdo-release.keystore \
             -alias "$ALIAS_NAME" \
             -keyalg RSA \
             -keysize 2048 \
@@ -45,51 +48,126 @@ jobs:
             -keypass "$KEY_PASS" \
             -dname "CN=Good Luck Limda Travels, OU=Operations, O=Good Luck Bus Chopdo, L=Mahuva, S=Gujarat, C=IN"
 
+          cp app/chopdo-release.keystore release-output/new-signing.keystore
           keytool -list -v \
-            -keystore release-output/new-signing.keystore \
+            -keystore app/chopdo-release.keystore \
             -alias "$ALIAS_NAME" \
             -storepass "$KEY_PASS" > release-output/key-details.txt
 
-      - name: Compile manifest and build signed AAB
+      - name: Create Android project and build signed AAB
         run: |
-          BUNDLETOOL_VERSION="1.15.6"
-          curl -sSL -o bundletool.jar "https://github.com/google/bundletool/releases/download/${BUNDLETOOL_VERSION}/bundletool-all-${BUNDLETOOL_VERSION}.jar"
+          mkdir -p app/src/main/java/com/goodlucklimda/buschopdo app/src/main/res/values
 
-          mkdir -p src-manifest compiled-res linked-out base-module/manifest base-module/dex base-module/res
-          cat << 'EOF' > src-manifest/AndroidManifest.xml
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-              package="io.github.kalaniyai_hub.chopdo">
-              <application android:label="GOOD LUCK BUS CHOPDO" />
+          cat << 'EOF' > settings.gradle
+          rootProject.name = "GoodLuckBusChopdo"
+          include ':app'
+          EOF
+
+          cat << 'EOF' > build.gradle
+          buildscript {
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+              dependencies {
+                  classpath 'com.android.tools.build:gradle:8.3.2'
+              }
+          }
+          allprojects {
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/build.gradle
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'com.goodlucklimda.buschopdo'
+              compileSdk 34
+
+              defaultConfig {
+                  applicationId "com.goodlucklimda.buschopdo"
+                  minSdk 21
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0"
+              }
+
+              signingConfigs {
+                  release {
+                      storeFile file("chopdo-release.keystore")
+                      storePassword "GoodLuckChopdo@2026"
+                      keyAlias "chopdo_key"
+                      keyPassword "GoodLuckChopdo@2026"
+                  }
+              }
+
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                      minifyEnabled false
+                  }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <application
+                  android:label="@string/app_name"
+                  android:usesCleartextTraffic="true">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
           </manifest>
           EOF
 
-          aapt2 compile \
-            --manifest src-manifest/AndroidManifest.xml \
-            -o compiled-res/
+          cat << 'EOF' > app/src/main/res/values/strings.xml
+          <resources>
+              <string name="app_name">GOOD LUCK BUS CHOPDO</string>
+          </resources>
+          EOF
 
-          aapt2 link --proto-format \
-            -I "$ANDROID_SDK_ROOT/platforms/android-34/android.jar" \
-            --manifest src-manifest/AndroidManifest.xml \
-            -o linked-out/app.apk \
-            compiled-res/*.flat
+          cat << 'EOF' > app/src/main/java/com/goodlucklimda/buschopdo/MainActivity.java
+          package com.goodlucklimda.buschopdo;
 
-          mkdir -p linked-extracted
-          unzip -q linked-out/app.apk -d linked-extracted/
-          cp linked-extracted/AndroidManifest.xml base-module/manifest/AndroidManifest.pb
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
 
-          cd base-module && zip -qr ../base.zip . && cd ..
+          public class MainActivity extends Activity {
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  WebView webView = new WebView(this);
+                  WebSettings settings = webView.getSettings();
+                  settings.setJavaScriptEnabled(true);
+                  settings.setDomStorageEnabled(true);
+                  webView.setWebViewClient(new WebViewClient());
+                  setContentView(webView);
+                  webView.loadUrl("https://goodluckticketsoftware.netlify.app/");
+              }
+          }
+          EOF
 
-          java -jar bundletool.jar build-bundle \
-            --modules=base.zip \
-            --output=unsigned.aab
+          gradle bundleRelease --no-daemon
 
-          jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
-            -keystore release-output/new-signing.keystore \
-            -storepass "GoodLuckChopdo@2026" \
-            -keypass "GoodLuckChopdo@2026" \
-            unsigned.aab chopdo_key
-
-          cp unsigned.aab release-output/good-luck-bus-chopdo.aab
+          cp app/build/outputs/bundle/release/app-release.aab release-output/good-luck-bus-chopdo.aab
 
       - name: Upload AAB and Keystore Artifacts
         uses: actions/upload-artifact@v4
