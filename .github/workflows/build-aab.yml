@@ -33,26 +33,45 @@ jobs:
           echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
           echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
 
-      - name: Generate signing keystore and details
+      - name: Prepare permanent signing keystore (Use Secret if available, else generate once)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          SECRET_STORE_PASS: ${{ secrets.STORE_PASSWORD }}
+          SECRET_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SECRET_KEY_PASS: ${{ secrets.KEY_PASSWORD }}
         run: |
           mkdir -p app release-output
-          KEY_PASS="GoodLuckChopdo@2026"
-          ALIAS_NAME="chopdo_key"
-          keytool -genkeypair -v \
-            -keystore app/chopdo-release.keystore \
-            -alias "$ALIAS_NAME" \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -storepass "$KEY_PASS" \
-            -keypass "$KEY_PASS" \
-            -dname "CN=Good Luck Limda Travels, OU=Operations, O=Good Luck Bus Chopdo, L=Mahuva, S=Gujarat, C=IN"
 
-          cp app/chopdo-release.keystore release-output/new-signing.keystore
-          keytool -list -v \
-            -keystore app/chopdo-release.keystore \
-            -alias "$ALIAS_NAME" \
-            -storepass "$KEY_PASS" > release-output/key-details.txt
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$SECRET_STORE_PASS" ] && [ -n "$SECRET_ALIAS" ] && [ -n "$SECRET_KEY_PASS" ]; then
+            echo "Using permanent keystore from GitHub Secrets..."
+            echo "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > app/chopdo-release.keystore
+            echo "STORE_PASS=$SECRET_STORE_PASS" >> $GITHUB_ENV
+            echo "ALIAS_NAME=$SECRET_ALIAS" >> $GITHUB_ENV
+            echo "KEY_PASS=$SECRET_KEY_PASS" >> $GITHUB_ENV
+          else
+            echo "Secrets not set yet. Generating initial keystore once..."
+            DEFAULT_PASS="GoodLuckChopdo@2026"
+            DEFAULT_ALIAS="chopdo_key"
+            keytool -genkeypair -v \
+              -keystore app/chopdo-release.keystore \
+              -alias "$DEFAULT_ALIAS" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass "$DEFAULT_PASS" \
+              -keypass "$DEFAULT_PASS" \
+              -dname "CN=Good Luck Limda Travels, OU=Operations, O=Good Luck Bus Chopdo, L=Mahuva, S=Gujarat, C=IN"
+
+            cp app/chopdo-release.keystore release-output/new-signing.keystore
+            keytool -list -v \
+              -keystore app/chopdo-release.keystore \
+              -alias "$DEFAULT_ALIAS" \
+              -storepass "$DEFAULT_PASS" > release-output/key-details.txt
+
+            echo "STORE_PASS=$DEFAULT_PASS" >> $GITHUB_ENV
+            echo "ALIAS_NAME=$DEFAULT_ALIAS" >> $GITHUB_ENV
+            echo "KEY_PASS=$DEFAULT_PASS" >> $GITHUB_ENV
+          fi
 
       - name: Create Android project and build signed AAB
         run: |
@@ -101,9 +120,9 @@ jobs:
               signingConfigs {
                   release {
                       storeFile file("chopdo-release.keystore")
-                      storePassword "GoodLuckChopdo@2026"
-                      keyAlias "chopdo_key"
-                      keyPassword "GoodLuckChopdo@2026"
+                      storePassword System.getenv("STORE_PASS")
+                      keyAlias System.getenv("ALIAS_NAME")
+                      keyPassword System.getenv("KEY_PASS")
                   }
               }
 
