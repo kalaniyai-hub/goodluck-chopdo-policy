@@ -1,4 +1,4 @@
-name: Build Signed AAB
+name: Good Luck Bus Chopdo AAB
 
 on:
   push:
@@ -33,7 +33,7 @@ jobs:
           echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
           echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
 
-      - name: Prepare permanent signing keystore (Use Secret if available, else generate once)
+      - name: Prepare signing keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           SECRET_STORE_PASS: ${{ secrets.STORE_PASSWORD }}
@@ -43,37 +43,37 @@ jobs:
           mkdir -p app release-output
 
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$SECRET_STORE_PASS" ] && [ -n "$SECRET_ALIAS" ] && [ -n "$SECRET_KEY_PASS" ]; then
-            echo "Using permanent keystore from GitHub Secrets..."
+            echo "Using saved permanent keystore from GitHub Secrets..."
             echo "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > app/chopdo-release.keystore
             echo "STORE_PASS=$SECRET_STORE_PASS" >> $GITHUB_ENV
             echo "ALIAS_NAME=$SECRET_ALIAS" >> $GITHUB_ENV
             echo "KEY_PASS=$SECRET_KEY_PASS" >> $GITHUB_ENV
           else
-            echo "Secrets not set yet. Generating initial keystore once..."
-            DEFAULT_PASS="GoodLuckChopdo@2026"
-            DEFAULT_ALIAS="chopdo_key"
+            echo "Creating initial keystore once..."
+            INIT_PASS="GoodLuckChopdo@2026"
+            INIT_ALIAS="chopdo_key"
             keytool -genkeypair -v \
               -keystore app/chopdo-release.keystore \
-              -alias "$DEFAULT_ALIAS" \
+              -alias "$INIT_ALIAS" \
               -keyalg RSA \
               -keysize 2048 \
               -validity 10000 \
-              -storepass "$DEFAULT_PASS" \
-              -keypass "$DEFAULT_PASS" \
+              -storepass "$INIT_PASS" \
+              -keypass "$INIT_PASS" \
               -dname "CN=Good Luck Limda Travels, OU=Operations, O=Good Luck Bus Chopdo, L=Mahuva, S=Gujarat, C=IN"
 
-            cp app/chopdo-release.keystore release-output/new-signing.keystore
+            cp app/chopdo-release.keystore release-output/chopdo-permanent.keystore
             keytool -list -v \
               -keystore app/chopdo-release.keystore \
-              -alias "$DEFAULT_ALIAS" \
-              -storepass "$DEFAULT_PASS" > release-output/key-details.txt
+              -alias "$INIT_ALIAS" \
+              -storepass "$INIT_PASS" > release-output/chopdo-key-info.txt
 
-            echo "STORE_PASS=$DEFAULT_PASS" >> $GITHUB_ENV
-            echo "ALIAS_NAME=$DEFAULT_ALIAS" >> $GITHUB_ENV
-            echo "KEY_PASS=$DEFAULT_PASS" >> $GITHUB_ENV
+            echo "STORE_PASS=$INIT_PASS" >> $GITHUB_ENV
+            echo "ALIAS_NAME=$INIT_ALIAS" >> $GITHUB_ENV
+            echo "KEY_PASS=$INIT_PASS" >> $GITHUB_ENV
           fi
 
-      - name: Create Android project and build signed AAB
+      - name: Build Android project and signed AAB
         run: |
           mkdir -p app/src/main/java/com/goodlucklimda/buschopdo app/src/main/res/values
 
@@ -172,7 +172,7 @@ jobs:
           public class MainActivity extends Activity {
               @Override
               protected void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
+                  super.onCreate(Bundle savedInstanceState);
                   WebView webView = new WebView(this);
                   WebSettings settings = webView.getSettings();
                   settings.setJavaScriptEnabled(true);
@@ -188,8 +188,8 @@ jobs:
 
           cp app/build/outputs/bundle/release/app-release.aab release-output/good-luck-bus-chopdo.aab
 
-      - name: Upload AAB and Keystore Artifacts
+      - name: Upload AAB Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: good-luck-bus-chopdo-release
+          name: good-luck-bus-chopdo-aab
           path: release-output/
