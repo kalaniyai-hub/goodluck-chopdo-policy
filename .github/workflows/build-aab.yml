@@ -1,4 +1,4 @@
-name: Good Luck Bus Chopdo New App AAB
+name: Build Good Luck Bus Chopdo AAB
 
 on:
   push:
@@ -34,14 +34,14 @@ jobs:
           unzip -q gradle-8.7-bin.zip -d /opt/gradle
           echo "/opt/gradle/gradle-8.7/bin" >> $GITHUB_PATH
 
-      - name: Generate new app signing keystore
+      - name: Generate permanent signing keystore once
         run: |
           mkdir -p app release-output
-          KEY_PASS="ChopdoNew@2026"
-          ALIAS_NAME="chopdo_new_2026"
+          KEY_PASS="ChopdoV3@2026"
+          ALIAS_NAME="chopdo_v3_key"
 
           keytool -genkeypair -v \
-            -keystore app/chopdo-new.keystore \
+            -keystore app/chopdo-v3.keystore \
             -alias "$ALIAS_NAME" \
             -keyalg RSA \
             -keysize 2048 \
@@ -50,15 +50,15 @@ jobs:
             -keypass "$KEY_PASS" \
             -dname "CN=Good Luck Limda Travels, OU=Operations, O=Good Luck Bus Chopdo, L=Mahuva, S=Gujarat, C=IN"
 
-          cp app/chopdo-new.keystore release-output/chopdo-new.keystore
+          cp app/chopdo-v3.keystore release-output/chopdo-v3.keystore
           keytool -list -v \
-            -keystore app/chopdo-new.keystore \
+            -keystore app/chopdo-v3.keystore \
             -alias "$ALIAS_NAME" \
-            -storepass "$KEY_PASS" > release-output/chopdo-new-key-info.txt
+            -storepass "$KEY_PASS" > release-output/chopdo-v3-key-info.txt
 
       - name: Build Android project and signed AAB
         run: |
-          mkdir -p app/src/main/java/com/goodlucklimda/chopdo/v2 app/src/main/res/values
+          mkdir -p app/src/main/java/com/goodluck/chopdo/app3 app/src/main/res/values
 
           cat << 'EOF' > settings.gradle
           pluginManagement {
@@ -75,7 +75,7 @@ jobs:
                   mavenCentral()
               }
           }
-          rootProject.name = "GoodLuckBusChopdoNew"
+          rootProject.name = "GoodLuckBusChopdoV3"
           include ':app'
           EOF
 
@@ -91,23 +91,23 @@ jobs:
           }
 
           android {
-              namespace 'com.goodlucklimda.chopdo.v2'
+              namespace 'com.goodluck.chopdo.app3'
               compileSdk 36
 
               defaultConfig {
-                  applicationId "com.goodlucklimda.chopdo.v2"
+                  applicationId "com.goodluck.chopdo.app3"
                   minSdk 24
                   targetSdk 36
-                  versionCode 2
-                  versionName "1.1"
+                  versionCode 1
+                  versionName "1.0"
               }
 
               signingConfigs {
                   release {
-                      storeFile file("chopdo-new.keystore")
-                      storePassword "ChopdoNew@2026"
-                      keyAlias "chopdo_new_2026"
-                      keyPassword "ChopdoNew@2026"
+                      storeFile file("chopdo-v3.keystore")
+                      storePassword "ChopdoV3@2026"
+                      keyAlias "chopdo_v3_key"
+                      keyPassword "ChopdoV3@2026"
                   }
               }
 
@@ -150,8 +150,8 @@ jobs:
           </resources>
           EOF
 
-          cat << 'EOF' > app/src/main/java/com/goodlucklimda/chopdo/v2/MainActivity.java
-          package com.goodlucklimda.chopdo.v2;
+          cat << 'EOF' > app/src/main/java/com/goodluck/chopdo/app3/MainActivity.java
+          package com.goodluck.chopdo.app3;
 
           import android.app.Activity;
           import android.os.Bundle;
@@ -181,5 +181,5 @@ jobs:
       - name: Upload AAB and Keystore Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: good-luck-chopdo-new-release
+          name: good-luck-chopdo-v3-release
           path: release-output/
