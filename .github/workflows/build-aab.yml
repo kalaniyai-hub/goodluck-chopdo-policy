@@ -29,7 +29,7 @@ jobs:
           curl -sSL -o cmdline-tools.zip "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
           unzip -q cmdline-tools.zip -d "$ANDROID_SDK_ROOT/cmdline-tools"
           mv "$ANDROID_SDK_ROOT/cmdline-tools/cmdline-tools" "$ANDROID_SDK_ROOT/cmdline-tools/latest"
-          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_SDK_ROOT" "platforms;android-34" "build-tools;34.0.0" > /dev/null
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_SDK_ROOT" "platforms;android-36" "build-tools;36.0.0" > /dev/null
           echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
           echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
 
@@ -70,7 +70,7 @@ jobs:
                   mavenCentral()
               }
               dependencies {
-                  classpath 'com.android.tools.build:gradle:8.3.2'
+                  classpath 'com.android.tools.build:gradle:8.7.3'
               }
           }
           allprojects {
@@ -88,14 +88,14 @@ jobs:
 
           android {
               namespace 'com.goodlucklimda.buschopdo'
-              compileSdk 34
+              compileSdk 36
 
               defaultConfig {
                   applicationId "com.goodlucklimda.buschopdo"
                   minSdk 24
-                  targetSdk 34
-                  versionCode 1
-                  versionName "1.0"
+                  targetSdk 36
+                  versionCode 2
+                  versionName "1.1"
               }
 
               signingConfigs {
