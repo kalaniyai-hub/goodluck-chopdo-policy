@@ -139,13 +139,10 @@ jobs:
 
               signingConfigs {
                   release {
-                      def keystoreFile = file("release-key.jks")
-                      if (keystoreFile.exists()) {
-                          storeFile keystoreFile
-                          storePassword System.getenv("KEYSTORE_PASSWORD")
-                          keyAlias System.getenv("KEY_ALIAS")
-                          keyPassword System.getenv("KEY_PASSWORD")
-                      }
+                      storeFile file("release-key.jks")
+                      storePassword System.getenv("KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("KEY_ALIAS")
+                      keyPassword System.getenv("KEY_PASSWORD")
                   }
               }
 
@@ -153,10 +150,7 @@ jobs:
                   release {
                       minifyEnabled false
                       shrinkResources false
-                      def keystoreFile = file("release-key.jks")
-                      if (keystoreFile.exists()) {
-                          signingConfig signingConfigs.release
-                      }
+                      signingConfig signingConfigs.release
                   }
               }
 
@@ -168,11 +162,11 @@ jobs:
           EOF
 
       - name: Decode signing keystore
-        if: env.KEYSTORE_BASE64 != ''
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > app/release-key.jks
+          echo "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > app/release-key.jks
+          ls -lh app/release-key.jks
 
       - name: Build release AAB
         env:
