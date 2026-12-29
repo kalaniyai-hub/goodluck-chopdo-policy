@@ -23,14 +23,12 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          api-level: 36
-
-      - name: Accept Android SDK licenses
-        run: yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          accept-android-sdk-licenses: true
+          packages: "platforms;android-36"
 
       - name: Create project structure for GOOD LUCK BUS CHOPDO
         run: |
-          mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/java/com/goodlucklimda/buschopdo/app app/src/main/res/values
           cat << 'EOF' > settings.gradle
           rootProject.name = 'GoodLuckBusChopdo'
           include ':app'
