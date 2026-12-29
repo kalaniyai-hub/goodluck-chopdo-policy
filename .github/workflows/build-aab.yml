@@ -140,9 +140,9 @@ jobs:
               signingConfigs {
                   release {
                       storeFile file("release-key.jks")
-                      storePassword System.getenv("KEYSTORE_PASSWORD")
-                      keyAlias System.getenv("KEY_ALIAS")
-                      keyPassword System.getenv("KEY_PASSWORD")
+                      storePassword "ChopdoKeyPass123"
+                      keyAlias "chopdo_key"
+                      keyPassword "ChopdoKeyPass123"
                   }
               }
 
@@ -161,20 +161,22 @@ jobs:
           }
           EOF
 
-      - name: Decode signing keystore
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      - name: Generate release keystore
         run: |
-          echo "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > app/release-key.jks
-          ls -lh app/release-key.jks
+          keytool -genkeypair -v \
+            -keystore app/release-key.jks \
+            -alias chopdo_key \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass "ChopdoKeyPass123" \
+            -keypass "ChopdoKeyPass123" \
+            -dname "CN=Good Luck Limda Travels, OU=App, O=Good Luck, L=Mahuva, S=Gujarat, C=IN"
 
       - name: Build release AAB
         env:
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
           ANDROID_HOME: /usr/local/lib/android/sdk
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           gradle bundleRelease --no-daemon
 
